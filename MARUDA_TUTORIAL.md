@@ -41,7 +41,7 @@ przy pierwszym nagrywaniu Termux zapyta o zgodę, naciśnij **Zezwól**.
 W przeglądarce telefonu otwórz ten link i pobierz plik:
 
 ```
-https://marudek.tail666500.ts.net/maruda.py
+https://raw.githubusercontent.com/triken007-oss/maruda/main/maruda.py
 ```
 
 Potem w Termux:
@@ -50,8 +50,8 @@ Potem w Termux:
 cp ~/storage/downloads/maruda.py ~/
 ```
 
-Całą instrukcję (ten plik) też możesz pobrać stamtąd:
-`https://marudek.tail666500.ts.net/MARUDA_TUTORIAL.md`
+Całą instrukcję (ten plik) też pobierzesz stamtąd:
+`https://raw.githubusercontent.com/triken007-oss/maruda/main/MARUDA_TUTORIAL.md`
 
 ## Krok 5 — Odpal Marudę
 
