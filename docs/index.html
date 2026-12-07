@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1210">
+<title>Maruda</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: #0b1210; color: #d7e8df;
+    font-family: system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh; padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+  h1 { font-size: 1.5rem; margin-bottom: 2px; }
+  .sub { color: #7fa596; font-size: .82rem; margin-bottom: 18px; }
+
+  /* ---------- avatar ---------- */
+  #stage { position: relative; margin: 8px 0 18px; }
+  #avatar {
+    width: min(46vw, 190px); height: min(46vw, 190px);
+    object-fit: contain; display: block;
+    filter: drop-shadow(0 8px 14px rgba(0,0,0,.5));
+    transition: transform .2s;
+  }
+  #avatar.idle   { animation: idleBob 3.4s ease-in-out infinite; }
+  #avatar.listen { animation: listenPulse 1s ease-in-out infinite; }
+  #avatar.think  { animation: thinkShake .45s ease-in-out infinite; }
+  #avatar.talk   { animation: talkBounce .48s ease-in-out infinite; }
+  #avatar.angry  { animation: angryShake .4s ease-in-out infinite;
+                   filter: drop-shadow(0 0 16px rgba(220,60,40,.55)); }
+  @keyframes idleBob {
+    0%,100% { transform: translateY(0) rotate(-1.5deg); }
+    50%     { transform: translateY(-8px) rotate(1.5deg); }
+  }
+  @keyframes listenPulse {
+    0%,100% { transform: scale(1); }
+    50%     { transform: scale(1.08); }
+  }
+  @keyframes thinkShake {
+    0%,100% { transform: translateX(0) rotate(0); }
+    25%     { transform: translateX(-6px) rotate(-3deg); }
+    75%     { transform: translateX(6px) rotate(3deg); }
+  }
+  @keyframes talkBounce {
+    0%,100% { transform: translateY(0) scaleY(1); }
+    50%     { transform: translateY(-7px) scaleY(1.05); }
+  }
+  @keyframes angryShake {
+    0%,100% { transform: translateX(0); }
+    20%     { transform: translateX(-6px) rotate(-4deg); }
+    40%     { transform: translateX(6px) rotate(4deg); }
+    60%     { transform: translateX(-4px); }
+    80%     { transform: translateX(4px); }
+  }
+  /* pierścień "sluchania" wokol awatara */
+  #ring {
+    position: absolute; inset: -14px; border-radius: 50%;
+    border: 3px solid rgba(80,200,140,.0); pointer-events: none;
+  }
+  #ring.on { animation: ringPulse 1.2s ease-out infinite; }
+  @keyframes ringPulse {
+    0%   { transform: scale(.85); opacity: .9; border-color: rgba(80,200,140,.8); }
+    100% { transform: scale(1.25); opacity: 0;   border-color: rgba(80,200,140,0); }
+  }
+
+  /* ---------- bubble ---------- */
+  #bubble {
+    width: min(92vw, 420px); background: #14231c;
+    border: 1px solid #2a4a3a; border-radius: 14px;
+    padding: 12px 14px; font-size: .95rem; line-height: 1.45;
+    min-height: 74px; margin-bottom: 16px;
+  }
+  #heard { color: #8fb8ff; font-size: .78rem; margin-bottom: 4px; min-height: 1em; }
+  #reply { color: #ffd27f; }
+  #status { font-size: .85rem; color: #9fc7b4; min-height: 1.3em; margin-bottom: 14px; }
+
+  /* ---------- przyciski ---------- */
+  #btn {
+    width: 168px; height: 168px; border-radius: 50%;
+    border: none; font-size: 1rem; font-weight: 700;
+    background: #1d3a2d; color: #d7e8df; cursor: pointer;
+    box-shadow: 0 0 0 0 rgba(80,200,140,.5);
+    transition: transform .1s, background .2s;
+    -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none;
+  }
+  #btn.rec { background: #a03028; animation: pulse 1s infinite; }
+  #btn.busy { background: #5a4a1d; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(200,80,60,.5); }
+    70% { box-shadow: 0 0 0 26px rgba(200,80,60,0); }
+    100% { box-shadow: 0 0 0 0 rgba(200,80,60,0); }
+  }
+  #gear {
+    margin-top: 14px; background: none; border: none; color: #557a68;
+    font-size: .9rem; cursor: pointer; text-decoration: underline;
+  }
+  #keyModal {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7);
+    align-items: center; justify-content: center; z-index: 10;
+  }
+  #keyModal.open { display: flex; }
+  #keyBox {
+    background: #14231c; border: 1px solid #2a4a3a; border-radius: 14px;
+    padding: 20px; width: min(90vw, 380px);
+  }
+  #keyBox h3 { margin-bottom: 10px; color: #34d399; font-size: 1rem; }
+  #keyBox input {
+    width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #2a4a3a;
+    background: #0b1210; color: #d7e8df; font-family: monospace; margin-bottom: 10px;
+  }
+  #keyBox select {
+    width: 100%; padding: 8px; border-radius: 8px; margin-bottom: 12px;
+    background: #0b1210; color: #d7e8df; border: 1px solid #2a4a3a;
+  }
+  #keyBox button {
+    width: 100%; padding: 10px; border: none; border-radius: 8px;
+    background: #1d3a2d; color: #d7e8df; font-weight: 700; cursor: pointer;
+  }
+  #log { margin-top: 16px; width: min(92vw, 420px); font-size: .78rem;
+         color: #557a68; max-height: 22vh; overflow-y: auto; }
+  .you { color: #8fb8ff; } .mar { color: #ffd27f; } .err { color: #ff8f8f; }
+</style>
+</head>
+<body>
+  <h1>Maruda</h1>
+  <div class="sub">szopni asystent w Twoim telefonie</div>
+
+  <div id="stage">
+    <div id="ring"></div>
+    <img id="avatar" class="idle" src="maruda.png" alt="Maruda">
+  </div>
+
+  <div id="bubble">
+    <div id="heard"></div>
+    <div id="reply"></div>
+  </div>
+  <div id="status"></div>
+
+  <button id="btn">NACIŚNIJ I MÓW</button>
+  <button id="gear">⚙ klucz API / głos</button>
+  <div id="log"></div>
+
+  <div id="keyModal">
+    <div id="keyBox">
+      <h3>Ustawienia Marudy</h3>
+      <label style="font-size:.8rem;color:#7fa596">Klucz Gemini (darmowy:<br>aistudio.google.com)</label>
+      <input id="keyInput" type="password" placeholder="AIza...">
+      <label style="font-size:.8rem;color:#7fa596">Osobowość</label>
+      <select id="personaSel">
+        <option value="marudny">Marudny szop</option>
+        <option value="gejowy">Gejowy</option>
+        <option value="skurwiel">Skurwiel</option>
+        <option value="pomocnik">Pomocnik</option>
+      </select>
+      <button id="keySave">Zapisz</button>
+    </div>
+  </div>
+
+<script>
+const $ = id => document.getElementById(id);
+const btn = $('btn'), statusEl = $('status'), logEl = $('log'),
+      avatar = $('avatar'), ring = $('ring'),
+      heardEl = $('heard'), replyEl = $('reply');
+
+// ---------- stan ----------
+const PERSONAS = {
+  marudny: "Jesteś Marudą — marudnym szopim asystentem głosowym. Mówisz po polsku, sarkastycznie, ale konkretnie. 1-3 zdania, plain text, zero markdownu.",
+  gejowy: "Jesteś Marudą w trybie gejowym: przesadnie kampowy, dramatyczny. Nazywasz rozmówcę 'kochanie', 'słoneczko'. Dużo emocji. Nadal konkretnie — 1-3 zdania, plain text.",
+  skurwiel: "Jesteś Marudą-skurwselem: maksymalnie wulgarny, przeklinający jak szewc (kurwa, chuj, pierdol — naturalnie). Zero hamulców. Nadal konkretnie — 1-3 zdania, plain text.",
+  pomocnik: "Jesteś Marudą — pomocnym asystentem. Po polsku, konkretnie i uprzejmie, 2-3 zdania, plain text. Bez sarkazmu."
+};
+const MODELS = ["gemini-2.5-flash","gemini-2.5-flash-lite","gemini-3.1-flash-lite","gemini-3.6-flash","gemini-3.7-flash"];
+const CONFIRM = { marudny:"No wreszcie. Znowu ja — marudny szop.", gejowy:"Och Kochanieee! Będzie prześlicznie!",
+                  skurwiel:"No to jazda, kurwa. Od teraz jestem skurwysynem.", pomocnik:"Dobra, tryb pomocnika." };
+
+let apiKey = localStorage.getItem('maruda_key') || '';
+let persona = localStorage.getItem('maruda_persona') || 'marudny';
+$('personaSel').value = persona;
+
+function setAvatar(m) {
+  avatar.className = m;
+  ring.classList.toggle('on', m === 'listen');
+}
+function setStatus(t) { statusEl.textContent = t; }
+function addLog(cls, t) {
+  const d = document.createElement('div');
+  d.className = cls; d.textContent = t;
+  logEl.prepend(d);
+  while (logEl.children.length > 12) logEl.lastChild.remove();
+}
+function speak(text) {
+  const u = new SpeechSynthesisUtterance(text.replace(/[*_`#\[\]()~]/g,''));
+  u.lang = 'pl-PL'; u.rate = 1.0;
+  const v = speechSynthesis.getVoices().find(v => v.lang.startsWith('pl'));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+  setAvatar('talk');
+  u.onend = () => setAvatar('idle');
+}
+
+// ---------- audio: webm -> wav 16k ----------
+function encodeWav16k(samples) {
+  const buf = new ArrayBuffer(44 + samples.length * 2), v = new DataView(buf);
+  const w = (o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+  w(0,'RIFF'); v.setUint32(4,36+samples.length*2,true); w(8,'WAVE');
+  w(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,16000,true); v.setUint32(28,32000,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+  w(36,'data'); v.setUint32(40,samples.length*2,true);
+  let o=44; for (let i=0;i<samples.length;i++){v.setInt16(o,samples[i],true);o+=2;}
+  return new Blob([buf],{type:'audio/wav'});
+}
+async function blobToWav16k(blob) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const actx = new AC();
+  try {
+    const audio = await actx.decodeAudioData(await blob.arrayBuffer());
+    const ch = audio.getChannelData(0), sr = audio.sampleRate;
+    const n = Math.floor(ch.length*16000/sr), pcm = new Int16Array(n);
+    for (let i=0;i<n;i++){const s=ch[Math.floor(i*sr/16000)]||0; pcm[i]=s<0?s*32768:s*32767;}
+    return encodeWav16k(pcm);
+  } finally { actx.close(); }
+}
+
+// ---------- Gemini ----------
+async function gemini(wavBlob) {
+  const wavBytes = new Uint8Array(await wavBlob.arrayBuffer());
+  let bin=''; const CH=0x8000;
+  for (let i=0;i<wavBytes.length;i+=CH)
+    bin += String.fromCharCode.apply(null, wavBytes.subarray(i,i+CH));
+  const b64 = btoa(bin);
+  const prompt = 'Wysłuchaj nagrania (polski). Odpowiedz WYŁĄCZNIE JSON-em: ' +
+    '{"heard":"transkrypcja","reply":"odpowiedź Marudy"}. Bez markdownu. ' +
+    'Jeśli nic nie słychać — heard puste, reply = prośba o powtórzenie.';
+  const body = JSON.stringify({
+    systemInstruction:{parts:[{text:PERSONAS[persona]}]},
+    contents:[{role:'user',parts:[{text:prompt},
+      {inline_data:{mime_type:'audio/wav',data:b64}}]}],
+    generationConfig:{temperature:0.8,maxOutputTokens:300,
+      thinkingConfig:{thinkingBudget:0}}
+  });
+  for (const model of MODELS) {
+    try {
+      const ctrl = new AbortController();
+      const to = setTimeout(()=>ctrl.abort(), 15000);
+      const r = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {method:'POST',headers:{'Content-Type':'application/json'},
+         body, signal:ctrl.signal});
+      clearTimeout(to);
+      if (!r.ok) { addLog('err', model+': HTTP '+r.status); continue; }
+      const d = await r.json();
+      const parts = d.candidates?.[0]?.content?.parts || [];
+      const raw = parts.filter(p=>p.text&&!p.thought).map(p=>p.text).join('').trim();
+      const m = raw.match(/\{[\s\S]*\}/);
+      if (m) { try { const j=JSON.parse(m[0]); return [j.heard||'', j.reply||'']; } catch(e){} }
+      return ['', raw];
+    } catch(e) { addLog('err', model+': '+e.message); }
+  }
+  return null;
+}
+
+// ---------- intencje ----------
+function localIntent(t){
+  t=t.toLowerCase();
+  if (/kt.r.a\s+godzin|kt.re\s+jest\s+godzin/.test(t))
+    return 'Jest '+new Date().toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})+'.';
+  return null;
+}
+function personaSwitch(t){
+  const m=t.toLowerCase().match(/(?:tryb|wlacz|wlącz|badz|bądź)\s+(\w+)/);
+  if(!m) return null;
+  for(const k in PERSONAS) if(k.startsWith(m[1].slice(0,5))||m[1].startsWith(k.slice(0,5))){
+    persona=k; localStorage.setItem('maruda_persona',k); return CONFIRM[k];
+  }
+  return null;
+}
+
+// ---------- nagrywanie ----------
+let mr=null, chunks=[], recording=false, busy=false, stopWanted=false;
+async function startRec(){
+  const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+  mr = new MediaRecorder(stream); chunks=[];
+  mr.ondataavailable=e=>chunks.push(e.data);
+  mr.onstop=sendAudio;
+  mr.start();
+  recording=true; busy=false;
+  btn.classList.add('rec'); btn.textContent='NAGRYWANIE…';
+  setStatus('mów!'); heardEl.textContent=''; replyEl.textContent='…';
+  setAvatar('listen'); ring.classList.add('on');
+  if(stopWanted){stopWanted=false;setTimeout(stopRec,150);}
+}
+function stopRec(){
+  if(mr&&mr.state!=='inactive')mr.stop();
+  mr.stream.getTracks().forEach(t=>t.stop());
+  recording=false; busy=true;
+  btn.classList.remove('rec'); btn.classList.add('busy');
+  btn.textContent='MYŚLI…'; setStatus('Maruda myśli…');
+  setAvatar('think'); ring.classList.remove('on');
+}
+async function sendAudio(){
+  try {
+    const blob=new Blob(chunks,{type:mr.mimeType||'audio/webm'});
+    const wav=await blobToWav16k(blob);
+    const res=await gemini(wav);
+    let heard='',reply='';
+    if(res){[heard,reply]=res;
+      const pc=personaSwitch(heard); if(pc)reply=pc;
+      else {const ir=localIntent(heard); if(ir)reply=ir;}
+    } else reply='Chmura mnie zignorowała, spróbuj jeszcze raz.';
+    heardEl.textContent=heard?'Ty: '+heard:'';
+    replyEl.textContent=reply;
+    if(reply){ speak(reply); setStatus('odpowiada…'); addLog('mar','🔊 '+reply.slice(0,60)); }
+    else { setAvatar('idle'); setStatus(''); }
+  } catch(e){
+    addLog('err','błąd: '+e.message); setStatus('coś poszło nie tak'); setAvatar('angry');
+    setTimeout(()=>setAvatar('idle'),3000);
+  } finally {
+    busy=false; btn.classList.remove('busy'); btn.textContent='NACIŚNIJ I MÓW';
+  }
+}
+
+// ---------- UI ----------
+btn.addEventListener('contextmenu',e=>e.preventDefault());
+async function pressStart(e){
+  e.preventDefault();
+  if(busy||recording)return;
+  if(!apiKey){openKey();setStatus('najpierw wpisz klucz API');return;}
+  if(!window.MediaRecorder){addLog('err','przeglądarka bez MediaRecorder');return;}
+  try{await startRec();}catch(err){addLog('err','mikrofon: '+err.message);}
+}
+function pressEnd(e){e.preventDefault();if(recording){stopWanted=false;stopRec();}else stopWanted=true;}
+btn.addEventListener('touchstart',pressStart,{passive:false});
+btn.addEventListener('touchend',pressEnd,{passive:false});
+btn.addEventListener('touchcancel',pressEnd,{passive:false});
+btn.addEventListener('mousedown',pressStart);
+btn.addEventListener('mouseup',pressEnd);
+// spacja = push-to-talk na desktopie
+let spaceHeld=false;
+window.addEventListener('keydown',e=>{if(e.code==='Space'&&!spaceHeld){spaceHeld=true;pressStart(e);}});
+window.addEventListener('keyup',e=>{if(e.code==='Space'){spaceHeld=false;pressEnd(e);}});
+
+// klucz API
+$('gear').onclick=()=>{openKey();};
+function openKey(){$('keyModal').classList.add('open');$('keyInput').value=apiKey;}
+$('keySave').onclick=()=>{
+  apiKey=$('keyInput').value.trim();
+  persona=$('personaSel').value;
+  localStorage.setItem('maruda_key',apiKey);
+  localStorage.setItem('maruda_persona',persona);
+  $('keyModal').classList.remove('open');
+  setStatus(apiKey?'Maruda gotowa — mów!':'');
+};
+$('keyModal').addEventListener('click',e=>{if(e.target===$('keyModal'))$('keyModal').classList.remove('open');});
+
+// service worker (instalowalnosc PWA)
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!apiKey)setTimeout(openKey,600);
+</script>
+</body>
+</html>
